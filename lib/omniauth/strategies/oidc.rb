@@ -18,7 +18,7 @@ require_relative "oidc/verify"
 module OmniAuth
   module Strategies
     # OIDC strategy for OmniAuth
-    class Oidc
+    class Oidc # rubocop:disable Metrics/ClassLength
       include OmniAuth::Strategy
       include Request
       include Callback
@@ -48,6 +48,7 @@ module OmniAuth
                               jwks_uri: nil,                # optional
                               end_session_endpoint: nil)    # optional
 
+      option :redirect_uri
       option :issuer
       option :client_signing_alg
       option :jwt_secret_base64
@@ -257,7 +258,7 @@ module OmniAuth
       end
 
       def redirect_uri
-        "#{request.base_url}/auth/#{name}/callback"
+        options.redirect_uri || "#{request.base_url}/auth/#{name}/callback"
       end
 
       def encoded_post_logout_redirect_uri
