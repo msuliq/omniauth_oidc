@@ -8,6 +8,7 @@ module OmniAuth
         def request_phase
           OmniauthOidc::Logging.instrument("request_phase.start", provider: name) do
             set_client_options_for_request_phase
+            warn_redirect_uri_path_mismatch
             redirect authorize_uri
           end
         rescue OmniauthOidc::ConfigurationError => e
@@ -18,9 +19,12 @@ module OmniAuth
         def authorize_uri # rubocop:disable Metrics/AbcSize
           opts = request_options
 
-          opts.merge!(options.extra_authorize_params) unless options.extra_authorize_params.empty?
+          # OmniAuth stores option hashes with string keys. Keys are symbolized so that no param is sent twice:
+          # a configured param replaces the strategy's own value, and a request param never replaces either.
+          options.extra_authorize_params.each { |key, value| opts[key.to_sym] = value }
 
           options.allow_authorize_params.each do |key|
+            key = key.to_sym
             opts[key] = request.params[key.to_s] unless opts.key?(key)
           end
 
@@ -31,7 +35,7 @@ module OmniAuth
             session[session_key("pkce.verifier")] = verifier
           end
 
-          # Add redirect_uri and extra_params to opts
+          # Set last so neither extra_authorize_params nor request params can change it
           opts[:redirect_uri] = redirect_uri
           opts[:extra_params] = opts.compact
 

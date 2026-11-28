@@ -14,6 +14,7 @@ require "openssl"
 require_relative "oidc/request"
 require_relative "oidc/callback"
 require_relative "oidc/verify"
+require_relative "oidc/redirect_uri"
 
 module OmniAuth
   module Strategies
@@ -23,6 +24,7 @@ module OmniAuth
       include Request
       include Callback
       include Verify
+      include RedirectUri
 
       extend Forwardable
 
@@ -48,6 +50,7 @@ module OmniAuth
                               jwks_uri: nil,                # optional
                               end_session_endpoint: nil)    # optional
 
+      option :redirect_uri
       option :issuer
       option :client_signing_alg
       option :jwt_secret_base64
@@ -94,6 +97,7 @@ module OmniAuth
       def initialize(app, *args, &block)
         super
         warn_uid_field_deprecation
+        warn_redirect_uri_in_extra_authorize_params
       end
 
       # Always the subject claim: the only identifier OIDC guarantees to be stable and unique per issuer
@@ -254,10 +258,6 @@ module OmniAuth
         return {} if @env.nil?
 
         super
-      end
-
-      def redirect_uri
-        "#{request.base_url}/auth/#{name}/callback"
       end
 
       def encoded_post_logout_redirect_uri
