@@ -162,6 +162,21 @@ class TestStrategyConfiguration < Minitest::Test
     assert strategy.options.fetch_user_info
   end
 
+  def test_redirect_uri_defaults_to_request_base_url
+    strategy = OmniAuth::Strategies::Oidc.new(app, strategy_options.merge(name: :custom_provider))
+    strategy.instance_variable_set(:@env, Rack::MockRequest.env_for("https://app.example.com/auth/custom_provider"))
+
+    assert_equal "https://app.example.com/auth/custom_provider/callback", strategy.send(:redirect_uri)
+  end
+
+  def test_redirect_uri_can_be_configured
+    custom = "https://login.example.org/auth/oidc/callback"
+    strategy = OmniAuth::Strategies::Oidc.new(app, strategy_options.merge(redirect_uri: custom))
+    strategy.instance_variable_set(:@env, Rack::MockRequest.env_for("https://app.example.com/auth/oidc"))
+
+    assert_equal custom, strategy.send(:redirect_uri)
+  end
+
   private
 
   def capture_log

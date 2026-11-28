@@ -95,7 +95,7 @@ end
 ```
 
 Ensure to replace identifier, secret, configuration endpoint URL and others with credentials received from your OIDC provider.
-Please note that the gem does not accept `redirect_uri` as a configurable option. For details please see section Routes.
+By default the gem builds the `redirect_uri` dynamically from the request. You can override it with the `redirect_uri` option. For details please see section Routes.
 
 ### Redirecting for Authentication
 
@@ -161,11 +161,23 @@ The `omniauth.auth` hash includes:
 
 ### Routes
 
-The gem uses dynamic routes when making requests to the OIDC provider endpoints, so called `redirect_uri` which is a
-non-configurable value that follows the naming pattern of `https://your_app.com/auth/<simple_provider>/callback`,
+The gem uses dynamic routes when making requests to the OIDC provider endpoints, so called `redirect_uri` which by
+default follows the naming pattern of `https://your_app.com/auth/<simple_provider>/callback`,
 where `<simple_provider>` is the provider name defined within the configuration of the `omniauth.rb` initializer.
 This represents the `redirect_uri` that will be passed with the authorization request to your OIDC provider and that
 has to be registered with your OIDC provider as permitted `redirect_uri`.
+
+If the URL your OIDC provider must redirect to differs from the one built from the request (for example, behind a
+proxy or load balancer that changes the host or scheme, or when one callback URL is registered for several hosts), set
+the `redirect_uri` option. The same value is sent in the authorization request and in the token request:
+
+```ruby
+provider :oidc, {
+  name: :simple_provider,
+  redirect_uri: "https://your_app.com/auth/simple_provider/callback",
+  client_options: { ... }
+}
+```
 
 Dynamic routes are used to process responses and perform intermediary steps by the middleware, e.g. request phase,
 token verification. While you can define and use same routes within your Rails app, it is highly recommended to modify
@@ -342,6 +354,7 @@ You can customize the OIDC strategy further by adding additional configuration o
 | prompt                       | Specifies whether the OIDC authorization server prompts the end user for reauthentication and consent                                                                 | no                      | `nil`                               | `:none`, `:login`, `:consent` or `:select_account`    |
 | send_nonce                   | Include a nonce in the authorization request and require it in the ID token. Always on for `response_type: 'id_token'`                                                  | no                      | `true`                              | `true` or `false`                                     |
 | send_scope_to_token_endpoint | Should the scope parameter be sent to the authorization token endpoint                                                                                                | no                      | `true`                              | `true` or `false`                                     |
+| redirect_uri                 | Callback URL sent to the OIDC provider in the authorization and token requests. Must be registered with the provider             | no                      | `<request base url>/auth/<name>/callback` | `"https://your_app.com/auth/simple_provider/callback"` |
 | post_logout_redirect_uri     | Logout redirect uri to use per the [session management draft](https://openid.net/specs/openid-connect-session-1_0.html)                                               | no                      | `nil`                               | `"https://your_app.com/logout/callback"`              |
 | uid_field                    | **Deprecated**, removed in 2.0.0. Has never had an effect: the uid is always the `sub` claim                                                                            | no                      | `"sub"`                             | Remove from configuration                             |
 | extra_authorize_params       | Hash of extra fixed parameters that will be merged to the authorization request                                                                                       | no                      | `{}`                                | `{"tenant" => "common"}`                              |

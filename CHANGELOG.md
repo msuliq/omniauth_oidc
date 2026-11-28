@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Added
+- **`redirect_uri` option**: Overrides the callback URL sent to the provider, which otherwise defaults to `<request base url>/auth/<name>/callback`. Useful behind proxies that change the host or scheme, or when the registered callback URL differs from the request host.
+
 ## [Released]
 
 ## [1.1.0] - 2026-10-14
