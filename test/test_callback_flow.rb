@@ -5,6 +5,7 @@ require "test_helper"
 # Drives the request and callback phases through Rack, as a host app would
 class TestCallbackFlow < Minitest::Test
   include OmniAuthTestHelper
+  include LogCapture
   include Rack::Test::Methods
 
   TOKEN_URL = "https://example.com/oauth/token"
@@ -94,6 +95,69 @@ class TestCallbackFlow < Minitest::Test
     get "/auth/oidc/callback?id_token&state=s", {}, "rack.session" => { "omniauth.oidc.state" => "s" }
 
     assert_failure "token_error"
+  end
+
+  def test_configured_redirect_uri_is_sent_in_authorization_and_token_requests
+    custom = "https://login.example.org/auth/oidc/callback"
+    @app_options = { redirect_uri: custom }
+    stub_provider
+    authorize_params = start_login
+
+    assert_equal custom, authorize_params["redirect_uri"]
+
+    stub_token_request({}, id_token_claims: { "nonce" => authorize_params["nonce"] })
+    get "/auth/oidc/callback", code: "auth_code", state: authorize_params["state"]
+
+    assert_equal "user123", auth_hash["uid"]
+    assert_requested(:post, TOKEN_URL) { |req| URI.decode_www_form(req.body).to_h["redirect_uri"] == custom }
+  end
+
+  def test_invalid_redirect_uri_fails_request_phase
+    @app_options = { redirect_uri: "/auth/oidc/callback" }
+    stub_provider
+
+    post "/auth/oidc"
+
+    assert_failure "configuration_error"
+  end
+
+  def test_redirect_uri_path_mismatch_logs_warning
+    @app_options = { redirect_uri: "https://app.example.com/sso/callback" }
+    stub_provider
+
+    log = capture_log { start_login }
+
+    assert_includes log, "redirect_uri path /sso/callback does not match the callback path /auth/oidc/callback"
+  end
+
+  def test_matching_redirect_uri_path_logs_nothing
+    @app_options = { redirect_uri: "https://app.example.com/auth/oidc/callback" }
+    stub_provider
+
+    log = capture_log { start_login }
+
+    refute_includes log, "does not match the callback path"
+  end
+
+  def test_authorize_params_are_never_sent_twice
+    @app_options = {
+      redirect_uri: "https://app.example.com/auth/oidc/callback",
+      extra_authorize_params: { redirect_uri: "https://evil.example.com/cb", tenant: "common", prompt: "consent" },
+      allow_authorize_params: %w[state nonce redirect_uri tenant]
+    }
+    stub_provider
+
+    post "/auth/oidc", state: "attacker", nonce: "attacker", redirect_uri: "https://evil.example.com/cb",
+                       tenant: "attacker"
+    params = URI.decode_www_form(URI(last_response.location).query)
+
+    assert_equal params.map(&:first).uniq, params.map(&:first)
+    params = params.to_h
+    assert_equal "https://app.example.com/auth/oidc/callback", params["redirect_uri"]
+    assert_equal "common", params["tenant"]
+    assert_equal "consent", params["prompt"]
+    refute_equal "attacker", params["state"]
+    refute_equal "attacker", params["nonce"]
   end
 
   def test_discovery_document_is_fetched_once_across_requests

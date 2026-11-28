@@ -14,15 +14,17 @@ require "openssl"
 require_relative "oidc/request"
 require_relative "oidc/callback"
 require_relative "oidc/verify"
+require_relative "oidc/redirect_uri"
 
 module OmniAuth
   module Strategies
     # OIDC strategy for OmniAuth
-    class Oidc # rubocop:disable Metrics/ClassLength
+    class Oidc
       include OmniAuth::Strategy
       include Request
       include Callback
       include Verify
+      include RedirectUri
 
       extend Forwardable
 
@@ -95,6 +97,7 @@ module OmniAuth
       def initialize(app, *args, &block)
         super
         warn_uid_field_deprecation
+        warn_redirect_uri_in_extra_authorize_params
       end
 
       # Always the subject claim: the only identifier OIDC guarantees to be stable and unique per issuer
@@ -255,10 +258,6 @@ module OmniAuth
         return {} if @env.nil?
 
         super
-      end
-
-      def redirect_uri
-        options.redirect_uri || "#{request.base_url}/auth/#{name}/callback"
       end
 
       def encoded_post_logout_redirect_uri

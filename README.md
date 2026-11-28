@@ -179,6 +179,20 @@ provider :oidc, {
 }
 ```
 
+Keep the following in mind when setting `redirect_uri`:
+
+- It must be an absolute `http` or `https` URL without a fragment. Any other value fails the login with the
+  `configuration_error` key.
+- Its path must match the strategy's `callback_path` (by default `/auth/<name>/callback`). OmniAuth only handles the
+  provider's redirect on that path, so if they differ the redirect reaches your app without being authenticated. The gem
+  logs a warning when they do not match. Set `callback_path` to the same path if you change it.
+- The request phase stores the `state`, nonce and PKCE verifier in the session. If `redirect_uri` points to a different
+  host than the one the login started on, the browser must send the same session cookie there. Otherwise the callback
+  fails with `csrf_detected` or `token_error`. Scope the session cookie to a shared parent domain (for example
+  `domain: ".your_app.com"`) when one callback URL serves several hosts.
+- If you previously set `redirect_uri` in `extra_authorize_params` as a workaround, move it to this option. A
+  `redirect_uri` in `extra_authorize_params` is now ignored, and the gem logs a warning.
+
 Dynamic routes are used to process responses and perform intermediary steps by the middleware, e.g. request phase,
 token verification. While you can define and use same routes within your Rails app, it is highly recommended to modify
 your `routes.rb` to perform a dynamic redirect to another controller method so this does not cause any conflicts with
@@ -354,7 +368,7 @@ You can customize the OIDC strategy further by adding additional configuration o
 | prompt                       | Specifies whether the OIDC authorization server prompts the end user for reauthentication and consent                                                                 | no                      | `nil`                               | `:none`, `:login`, `:consent` or `:select_account`    |
 | send_nonce                   | Include a nonce in the authorization request and require it in the ID token. Always on for `response_type: 'id_token'`                                                  | no                      | `true`                              | `true` or `false`                                     |
 | send_scope_to_token_endpoint | Should the scope parameter be sent to the authorization token endpoint                                                                                                | no                      | `true`                              | `true` or `false`                                     |
-| redirect_uri                 | Callback URL sent to the OIDC provider in the authorization and token requests. Must be registered with the provider             | no                      | `<request base url>/auth/<name>/callback` | `"https://your_app.com/auth/simple_provider/callback"` |
+| redirect_uri                 | Callback URL sent to the OIDC provider in the authorization and token requests. Must be an absolute URL registered with the provider                                  | no                      | `<request base url>/auth/<name>/callback` | `"https://your_app.com/auth/simple_provider/callback"` |
 | post_logout_redirect_uri     | Logout redirect uri to use per the [session management draft](https://openid.net/specs/openid-connect-session-1_0.html)                                               | no                      | `nil`                               | `"https://your_app.com/logout/callback"`              |
 | uid_field                    | **Deprecated**, removed in 2.0.0. Has never had an effect: the uid is always the `sub` claim                                                                            | no                      | `"sub"`                             | Remove from configuration                             |
 | extra_authorize_params       | Hash of extra fixed parameters that will be merged to the authorization request                                                                                       | no                      | `{}`                                | `{"tenant" => "common"}`                              |

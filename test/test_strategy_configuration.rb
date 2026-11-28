@@ -4,6 +4,7 @@ require "test_helper"
 
 class TestStrategyConfiguration < Minitest::Test
   include OmniAuthTestHelper
+  include LogCapture
 
   def test_required_configuration_validation
     strategy = OmniAuth::Strategies::Oidc.new(app, client_options: {})
@@ -177,15 +178,38 @@ class TestStrategyConfiguration < Minitest::Test
     assert_equal custom, strategy.send(:redirect_uri)
   end
 
-  private
+  def test_invalid_redirect_uri_raises_configuration_error
+    ["", "  ", "/auth/oidc/callback", "app.example.com/auth/oidc/callback", "ftp://app.example.com/callback",
+     "https://app.example.com/auth/oidc/callback#fragment", "https://app.example.com/a b"].each do |value|
+      strategy = OmniAuth::Strategies::Oidc.new(app, strategy_options.merge(redirect_uri: value))
+      strategy.instance_variable_set(:@env, Rack::MockRequest.env_for("https://app.example.com/auth/oidc"))
 
-  def capture_log
-    original = OmniauthOidc::Logging.logger
-    output = StringIO.new
-    OmniauthOidc::Logging.logger = Logger.new(output)
-    yield
-    output.string
-  ensure
-    OmniauthOidc::Logging.logger = original
+      assert_raises(OmniauthOidc::ConfigurationError, "expected #{value.inspect} to be rejected") do
+        strategy.send(:redirect_uri)
+      end
+    end
+  end
+
+  def test_http_redirect_uri_is_allowed
+    custom = "http://localhost:3000/auth/oidc/callback"
+    strategy = OmniAuth::Strategies::Oidc.new(app, strategy_options.merge(redirect_uri: custom))
+
+    assert_equal custom, strategy.send(:redirect_uri)
+  end
+
+  def test_redirect_uri_in_extra_authorize_params_logs_warning
+    log = capture_log do
+      OmniAuth::Strategies::Oidc.new(app, strategy_options.merge(extra_authorize_params: { redirect_uri: "https://x" }))
+    end
+
+    assert_includes log, "redirect_uri in extra_authorize_params is ignored"
+  end
+
+  def test_extra_authorize_params_without_redirect_uri_logs_nothing
+    log = capture_log do
+      OmniAuth::Strategies::Oidc.new(app, strategy_options.merge(extra_authorize_params: { tenant: "common" }))
+    end
+
+    assert_empty log
   end
 end

@@ -7,8 +7,8 @@ class TestOmniauthOidc < Minitest::Test
     refute_nil ::OmniauthOidc::VERSION
   end
 
-  def test_version_is_one_one_zero
-    assert_equal "1.1.0", ::OmniauthOidc::VERSION
+  def test_version_is_one_two_zero
+    assert_equal "1.2.0", ::OmniauthOidc::VERSION
   end
 
   def test_error_hierarchy

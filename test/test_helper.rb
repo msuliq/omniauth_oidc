@@ -26,6 +26,19 @@ module SingletonStub
   end
 end
 
+# Collects what the gem logs while the block runs
+module LogCapture
+  def capture_log
+    original = OmniauthOidc::Logging.logger
+    output = StringIO.new
+    OmniauthOidc::Logging.logger = Logger.new(output)
+    yield
+    output.string
+  ensure
+    OmniauthOidc::Logging.logger = original
+  end
+end
+
 module OmniAuthTestHelper # rubocop:disable Metrics/ModuleLength
   # Generated once: RSA key generation is slow
   TEST_RSA_KEY = OpenSSL::PKey::RSA.new(2048)
