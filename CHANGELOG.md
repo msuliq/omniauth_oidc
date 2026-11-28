@@ -1,9 +1,13 @@
-## [Unreleased]
+## [Released]
+
+## [1.2.0] - 2026-11-28
 
 ### Added
-- **`redirect_uri` option**: Overrides the callback URL sent to the provider, which otherwise defaults to `<request base url>/auth/<name>/callback`. Useful behind proxies that change the host or scheme, or when the registered callback URL differs from the request host.
+- **`redirect_uri` option**: Overrides the callback URL sent to the provider in the authorization and token requests, which otherwise defaults to `<request base url>/auth/<name>/callback`. Useful behind proxies that change the host or scheme, or when the registered callback URL differs from the request host. The value must be an absolute `http` or `https` URL without a fragment; anything else fails the login with the `configuration_error` key. A warning is logged when its path does not match the strategy's `callback_path`, because OmniAuth would then not handle the provider's redirect.
 
-## [Released]
+### Fixed
+- **Authorization parameters are no longer sent twice**: OmniAuth stores `extra_authorize_params` with string keys, so a configured parameter that the strategy also sets (such as `prompt` or `redirect_uri`) was added a second time instead of replacing the strategy's value. Configured parameters now replace it. Parameters listed in `allow_authorize_params` as strings could likewise add a second `state`, `nonce` or other built-in parameter from the request; they can now only add parameters the strategy and `extra_authorize_params` do not set.
+- **`redirect_uri` in `extra_authorize_params` is ignored**: It was sent alongside the gem's own value, and the token request still used the gem's value. A warning now points to the `redirect_uri` option.
 
 ## [1.1.0] - 2026-10-14
 
